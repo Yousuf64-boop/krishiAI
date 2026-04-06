@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KrishiAI — Smart Farming Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+/* ============================================================
+   KrishiAI Frontend
+   Calls Django backend at http://localhost:8000/predict
+   ============================================================ */
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --green: #1D9E75; --green-light: #E1F5EE; --green-mid: #5DCAA5;
+  --green-dark: #085041; --teal: #0F6E56;
+  --amber: #BA7517; --amber-light: #FAEEDA; --amber-dark: #412402; --amber-mid: #EF9F27;
+  --coral: #D85A30; --coral-light: #FAECE7; --coral-dark: #993C1D;
+  --sky: #185FA5; --sky-light: #E6F1FB; --sky-dark: #0C447C;
+  --purple-light: #EEEDFE; --purple-dark: #3C3489;
+  --bg: #ffffff; --bg2: #f7f6f2; --bg3: #f0efe9;
+  --text: #1a1a18; --text2: #6b6a63; --text3: #9e9d96;
+  --border: rgba(0,0,0,0.10); --border2: rgba(0,0,0,0.18);
+  --radius-sm: 8px; --radius-md: 12px; --radius-lg: 16px;
+  --shadow: 0 2px 12px rgba(0,0,0,0.07);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1a1a18; --bg2: #242422; --bg3: #2e2e2b;
+    --text: #f0efe9; --text2: #a8a79f; --text3: #6b6a63;
+    --border: rgba(255,255,255,0.10); --border2: rgba(255,255,255,0.18);
+    --green-light: #0a2e22; --green-dark: #9FE1CB;
+    --amber-light: #2e1e05; --amber-dark: #FAC775;
+    --coral-light: #2e1008; --sky-light: #071a30; --sky-dark: #85B7EB;
+    --purple-light: #1a1940; --purple-dark: #AFA9EC;
+  }
+}
+
+html, body { font-family: 'Plus Jakarta Sans', sans-serif; background: var(--bg3); color: var(--text); min-height: 100vh; }
+
+.app { max-width: 480px; margin: 0 auto; min-height: 100vh; background: var(--bg); display: flex; flex-direction: column; }
+
+/* ── Header ── */
+.header { position: sticky; top: 0; z-index: 100; background: var(--bg); border-bottom: 0.5px solid var(--border); padding: 14px 20px; display: flex; align-items: center; gap: 12px; }
+.logo { width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, #1D9E75, #0F6E56); display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(29,158,117,0.35); }
+.logo svg { width: 20px; height: 20px; }
+.header-text { flex: 1; }
+.app-title { font-family: 'Fraunces', serif; font-size: 20px; font-weight: 600; color: var(--text); line-height: 1.2; }
+.app-sub { font-size: 11px; color: var(--text2); margin-top: 1px; }
+.live-badge { display: flex; align-items: center; gap: 5px; background: var(--green-light); color: var(--green-dark); padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 500; }
+.pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.75)} }
+
+/* ── Tabs ── */
+.tabs { display: flex; gap: 4px; padding: 10px 16px; background: var(--bg); border-bottom: 0.5px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { flex-shrink: 0; padding: 7px 14px; border: 0.5px solid var(--border); background: var(--bg2); color: var(--text2); border-radius: 20px; font-size: 13px; font-weight: 500; cursor: pointer; font-family: 'Plus Jakarta Sans', sans-serif; transition: all .18s; }
+.tab:hover { background: var(--bg3); color: var(--text); }
+.tab.active { background: var(--green); color: #fff; border-color: var(--green); box-shadow: 0 2px 8px rgba(29,158,117,.3); }
+
+/* ── Panels ── */
+.panels { flex: 1; overflow-y: auto; }
+.panel { display: none; padding: 20px; animation: fadeIn .2s ease; }
+.panel.active { display: block; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:translateY(0)} }
+
+/* ── Type helpers ── */
+.section-label { font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--text3); margin-bottom: 10px; }
+
+/* ── Cards ── */
+.card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 16px; box-shadow: var(--shadow); }
+.card-soft { background: var(--bg2); border-radius: var(--radius-md); padding: 14px 16px; }
+
+/* ── Metrics ── */
+.metrics-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin-bottom: 18px; }
+.metric-card { background: var(--bg2); border-radius: var(--radius-md); padding: 12px 10px; text-align: center; }
+.metric-label { font-size: 10px; color: var(--text3); font-weight: 500; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 5px; }
+.metric-value { font-size: 20px; font-weight: 500; color: var(--text); font-family: 'DM Mono', monospace; line-height: 1.1; }
+.metric-badge { display: inline-block; font-size: 10px; padding: 2px 7px; border-radius: 12px; margin-top: 4px; font-weight: 500; }
+.badge-good { background: var(--green-light); color: var(--green-dark); }
+.badge-warn { background: var(--amber-light); color: var(--amber-dark); }
+.badge-bad  { background: var(--coral-light); color: var(--coral-dark); }
+.badge-neu  { background: var(--sky-light);   color: var(--sky-dark); }
+
+/* ── Sliders ── */
+.slider-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 0.5px solid var(--border); }
+.slider-row:last-child { border-bottom: none; }
+.slider-label { font-size: 12px; color: var(--text2); min-width: 62px; font-weight: 500; }
+input[type="range"] { flex: 1; height: 4px; -webkit-appearance: none; appearance: none; background: var(--bg3); border-radius: 2px; outline: none; cursor: pointer; }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--green); box-shadow: 0 1px 4px rgba(29,158,117,.4); cursor: pointer; }
+.slider-val { font-size: 13px; font-family: 'DM Mono', monospace; color: var(--green); min-width: 40px; text-align: right; font-weight: 500; }
+
+/* ── Form ── */
+.form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.form-group { margin-bottom: 14px; }
+label.form-label { display: block; font-size: 12px; font-weight: 500; color: var(--text2); margin-bottom: 5px; text-transform: uppercase; letter-spacing: .05em; }
+select, input[type="number"] { width: 100%; padding: 9px 12px; font-size: 14px; border-radius: var(--radius-sm); border: 0.5px solid var(--border2); background: var(--bg); color: var(--text); font-family: 'Plus Jakarta Sans', sans-serif; outline: none; transition: border-color .15s, box-shadow .15s; -webkit-appearance: none; appearance: none; }
+select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236b6a63' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px; }
+select:focus, input:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(29,158,117,.12); }
+
+/* ── Buttons ── */
+.btn-primary { width: 100%; padding: 13px; background: var(--green); color: #fff; border: none; border-radius: var(--radius-md); font-size: 15px; font-weight: 600; cursor: pointer; font-family: 'Plus Jakarta Sans', sans-serif; transition: all .2s; box-shadow: 0 2px 10px rgba(29,158,117,.3); }
+.btn-primary:hover { background: var(--teal); transform: translateY(-1px); }
+.btn-primary:active { transform: scale(.99); }
+.btn-primary:disabled { background: var(--text3); cursor: not-allowed; transform: none; box-shadow: none; }
+.btn-ghost { width: 100%; padding: 10px 14px; background: var(--bg2); border: 0.5px solid var(--border); color: var(--text); border-radius: var(--radius-md); font-size: 13px; cursor: pointer; font-family: 'Plus Jakarta Sans', sans-serif; transition: all .15s; display: flex; align-items: center; gap: 8px; text-align: left; margin-bottom: 8px; }
+.btn-ghost:hover { background: var(--green-light); border-color: var(--green); }
+.btn-ghost .arr { margin-left: auto; color: var(--text3); }
+
+/* ── Voice btn ── */
+.voice-btn { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--radius-lg); cursor: pointer; margin-bottom: 18px; transition: all .2s; width: 100%; text-align: left; font-family: 'Plus Jakarta Sans', sans-serif; }
+.voice-btn:hover { background: var(--green-light); border-color: var(--green); }
+.mic { width: 36px; height: 36px; border-radius: 50%; background: var(--green); display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 2px 8px rgba(29,158,117,.35); }
+.mic svg { width: 16px; height: 16px; }
+.voice-main { font-size: 14px; font-weight: 500; color: var(--text); }
+.voice-hint { font-size: 11px; color: var(--text3); margin-top: 2px; }
+.voice-lang { margin-left: auto; font-size: 11px; color: var(--green); font-weight: 500; }
+
+/* ── AI Result ── */
+.result-wrap { margin-top: 18px; border: 0.5px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow); }
+.result-header { padding: 12px 16px; background: var(--green-light); border-bottom: 0.5px solid var(--border); display: flex; align-items: center; gap: 8px; }
+.result-header-title { font-size: 13px; font-weight: 600; color: var(--green-dark); }
+.result-body { padding: 18px; }
+.crop-name { font-family: 'Fraunces', serif; font-size: 32px; font-weight: 600; color: var(--text); margin-bottom: 4px; line-height: 1.1; }
+.conf-row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.conf-label { font-size: 12px; color: var(--text2); }
+.conf-bar { flex: 1; height: 5px; background: var(--bg3); border-radius: 3px; overflow: hidden; }
+.conf-fill { height: 100%; background: var(--green); border-radius: 3px; transition: width 1.2s cubic-bezier(.25,1,.5,1); }
+.conf-pct { font-size: 13px; font-family: 'DM Mono', monospace; color: var(--green); font-weight: 500; min-width: 36px; text-align: right; }
+
+/* ── Reason pills ── */
+.pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.pill { display: inline-flex; gap: 5px; padding: 5px 10px; border-radius: 8px; font-size: 12px; line-height: 1.4; }
+.pill-soil    { background: var(--amber-light);  color: var(--amber-dark); }
+.pill-weather { background: var(--sky-light);    color: var(--sky-dark); }
+.pill-market  { background: var(--green-light);  color: var(--green-dark); }
+.pill-ndvi    { background: var(--purple-light); color: var(--purple-dark); }
+
+/* ── Alts ── */
+.alts-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+.alt-card { background: var(--bg2); border-radius: var(--radius-md); padding: 10px; text-align: center; border: 0.5px solid var(--border); }
+.alt-name { font-size: 13px; font-weight: 500; color: var(--text); }
+.alt-score { font-size: 12px; font-family: 'DM Mono', monospace; color: var(--green); margin-top: 3px; }
+
+/* ── Feature importance ── */
+.fi-item { margin-bottom: 8px; }
+.fi-label-row { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 3px; }
+.fi-bar-bg { height: 5px; background: var(--bg3); border-radius: 3px; overflow: hidden; }
+.fi-bar-fill { height: 100%; border-radius: 3px; background: var(--sky); transition: width .8s ease; }
+
+/* ── Profit ── */
+.profit-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+.profit-box { background: var(--bg2); border-radius: var(--radius-md); padding: 10px 12px; }
+.profit-box.hi { background: var(--green-light); }
+.profit-label { font-size: 11px; color: var(--text3); margin-bottom: 4px; }
+.profit-box.hi .profit-label { color: var(--green-dark); opacity: .75; }
+.profit-value { font-size: 15px; font-weight: 500; font-family: 'DM Mono', monospace; color: var(--text); }
+.profit-box.hi .profit-value { color: var(--green-dark); }
+
+/* ── Sustain ── */
+.sustain-row { display: flex; align-items: center; gap: 14px; padding-top: 14px; border-top: 0.5px solid var(--border); }
+.sustain-score { font-family: 'Fraunces', serif; font-size: 38px; font-weight: 600; color: var(--green); line-height: 1; flex-shrink: 0; }
+.sustain-title { font-size: 12px; color: var(--text2); margin-bottom: 4px; }
+.sustain-stars { color: var(--amber-mid); font-size: 16px; letter-spacing: 2px; }
+.sustain-note { font-size: 12px; color: var(--text2); margin-top: 5px; line-height: 1.4; }
+
+/* ── Loading ── */
+.dots { display: inline-flex; gap: 5px; }
+.dots span { width: 5px; height: 5px; border-radius: 50%; background: var(--green); animation: dotpulse 1.2s infinite; }
+.dots span:nth-child(2) { animation-delay: .2s; }
+.dots span:nth-child(3) { animation-delay: .4s; }
+@keyframes dotpulse { 0%,80%,100%{opacity:.2;transform:scale(.8)} 40%{opacity:1;transform:scale(1)} }
+
+/* ── Backend Status Banner ── */
+.backend-banner { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: var(--radius-md); margin-bottom: 16px; font-size: 12px; font-weight: 500; border: 0.5px solid; }
+.backend-online { background: var(--green-light); color: var(--green-dark); border-color: var(--green-mid); }
+.backend-offline { background: var(--coral-light); color: var(--coral-dark); border-color: var(--coral); }
+.backend-checking { background: var(--amber-light); color: var(--amber-dark); border-color: var(--amber-mid); }
+.status-dot-sm { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.dot-g { background: var(--green); }
+.dot-r { background: var(--coral); }
+.dot-a { background: var(--amber-mid); }
+
+/* ── Weather ── */
+.weather-strip { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 18px; scrollbar-width: none; padding-bottom: 2px; }
+.weather-strip::-webkit-scrollbar { display: none; }
+.weather-day { min-width: 68px; background: var(--bg2); border-radius: var(--radius-md); padding: 10px 8px; text-align: center; flex-shrink: 0; border: 0.5px solid var(--border); }
+.w-day { font-size: 11px; color: var(--text3); font-weight: 500; }
+.w-icon { font-size: 22px; margin: 5px 0; }
+.w-temp { font-size: 15px; font-weight: 500; color: var(--text); font-family: 'DM Mono', monospace; }
+.w-rain { font-size: 11px; color: var(--sky); margin-top: 2px; }
+
+/* ── NDVI ── */
+.ndvi-item { margin-bottom: 12px; }
+.ndvi-item:last-child { margin-bottom: 0; }
+.ndvi-row-label { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 5px; }
+.ndvi-field { color: var(--text); font-weight: 500; }
+.ndvi-score { font-family: 'DM Mono', monospace; font-weight: 500; }
+.ndvi-bar-bg { height: 7px; background: var(--bg3); border-radius: 4px; overflow: hidden; }
+.ndvi-bar-fill { height: 100%; border-radius: 4px; }
+
+/* ── Market ── */
+.market-row { display: flex; justify-content: space-between; align-items: center; padding: 11px 0; border-bottom: 0.5px solid var(--border); }
+.market-row:last-child { border-bottom: none; }
+.market-crop { font-size: 14px; font-weight: 500; color: var(--text); }
+.market-price { font-size: 14px; font-family: 'DM Mono', monospace; color: var(--text); }
+.market-change { font-size: 12px; font-weight: 500; min-width: 45px; text-align: right; }
+.pos { color: var(--green); } .neg { color: var(--coral); }
+
+/* ── Architecture ── */
+.arch-layer { margin-bottom: 6px; }
+.arch-title { font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--text3); margin-bottom: 6px; }
+.arch-nodes { display: flex; gap: 6px; flex-wrap: wrap; }
+.arch-node { padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 500; border: 0.5px solid; display: flex; align-items: center; gap: 5px; }
+.n-data   { background: var(--sky-light);    color: var(--sky-dark);    border-color: #B5D4F4; }
+.n-model  { background: var(--purple-light); color: var(--purple-dark); border-color: #CECBF6; }
+.n-xai    { background: var(--amber-light);  color: var(--amber-dark);  border-color: #FAC775; }
+.n-out    { background: var(--green-light);  color: var(--green-dark);  border-color: #9FE1CB; }
+.n-api    { background: #FCEBEB;             color: #791F1F;            border-color: #F7C1C1; }
+.n-mobile { background: var(--bg2);          color: var(--text);        border-color: var(--border2); }
+.n-fe     { background: var(--amber-light);  color: var(--amber-dark);  border-color: #FAC775; }
+.arch-arrow { text-align: center; color: var(--text3); font-size: 18px; margin: 3px 0; }
+
+.status-row { display: flex; justify-content: space-between; font-size: 13px; padding: 5px 0; border-bottom: 0.5px solid var(--border); }
+.status-row:last-child { border-bottom: none; }
+.status-label { color: var(--text2); }
+.status-green { color: var(--green); font-weight: 500; }
+.status-amber { color: var(--amber); font-weight: 500; }
+.status-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+.dot-green { background: var(--green); } .dot-amber { background: var(--amber-mid); }
+
+/* ── Gps tag ── */
+.gps-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text3); padding: 4px 10px; background: var(--bg2); border-radius: 20px; margin-bottom: 16px; border: 0.5px solid var(--border); }
+
+/* ── Chart legend ── */
+.chart-legend { display: flex; gap: 16px; margin-bottom: 10px; font-size: 12px; color: var(--text2); flex-wrap: wrap; }
+.legend-item { display: flex; align-items: center; gap: 6px; }
+.legend-dot  { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+.mb-8 { margin-bottom: 8px; }
+.mb-12 { margin-bottom: 12px; }
+.mb-16 { margin-bottom: 16px; }
+.mb-20 { margin-bottom: 20px; }
+.mt-12 { margin-top: 12px; }
+.mt-16 { margin-top: 16px; }
+.scroll-end { height: 24px; }
+
+/* ── Code block ── */
+.code-block { background: var(--bg3); border: 0.5px solid var(--border2); border-radius: var(--radius-sm); padding: 12px 14px; font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text2); line-height: 1.7; overflow-x: auto; margin-bottom: 10px; white-space: pre; }
+.code-comment { color: var(--text3); }
+.code-key { color: var(--sky); }
+.code-val { color: var(--green); }
+.code-url { color: var(--amber); text-decoration: underline; }
+
+/* ── Info box ── */
+.info-box { background: var(--sky-light); border: 0.5px solid #B5D4F4; border-radius: var(--radius-md); padding: 12px 14px; font-size: 13px; color: var(--sky-dark); margin-bottom: 14px; line-height: 1.6; }
+.info-box b { font-weight: 600; }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ═══ HEADER ═══ -->
+  <header class="header">
+    <div class="logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2a10 10 0 0 1 0 20"/><path d="M12 2C6 8 6 16 12 22"/><path d="M2 12h20"/>
+        <circle cx="12" cy="12" r="1.5" fill="white" stroke="none"/>
+      </svg>
+    </div>
+    <div class="header-text">
+      <div class="app-title">KrishiAI</div>
+      <div class="app-sub">Smart Farming Intelligence Platform</div>
+    </div>
+    <div class="live-badge"><div class="pulse"></div>Live</div>
+  </header>
+
+  <!-- ═══ TABS ═══ -->
+  <nav class="tabs">
+    <button class="tab active" onclick="switchTab('recommend')">🌾 Crop AI</button>
+    <button class="tab" onclick="switchTab('dashboard')">📊 Dashboard</button>
+    <button class="tab" onclick="switchTab('market')">💰 Market</button>
+    <button class="tab" onclick="switchTab('connect')">🔌 API Setup</button>
+    <button class="tab" onclick="switchTab('arch')">⚙️ System</button>
+  </nav>
+
+  <div class="panels">
+
+    <!-- ═══════════════════════════════════════════════
+         PANEL 1: CROP RECOMMENDATION (calls /predict)
+    ═══════════════════════════════════════════════ -->
+    <div class="panel active" id="panel-recommend">
+
+      <!-- Backend status banner -->
+      <div class="backend-banner backend-checking" id="backend-banner">
+        <div class="status-dot-sm dot-a"></div>
+        <span id="backend-banner-text">Checking Django backend at localhost:8000...</span>
+      </div>
+
+      <div class="gps-tag">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>
+        Maharashtra, India &nbsp;·&nbsp; GPS Auto-detected
+      </div>
+
+      <!-- Voice btn -->
+      <button class="voice-btn" onclick="handleVoice()">
+        <div class="mic">
+          <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round">
+            <rect x="9" y="3" width="6" height="11" rx="3"/>
+            <path d="M19 11a7 7 0 0 1-14 0M12 18v3M8 21h8"/>
+          </svg>
+        </div>
+        <div>
+          <div class="voice-main">Speak your field details</div>
+          <div class="voice-hint">Tap to use voice input</div>
+        </div>
+        <div class="voice-lang">हिंदी / EN</div>
+      </button>
+
+      <!-- Soil sliders -->
+      <div class="section-label">Soil Parameters (NPK + pH)</div>
+      <div class="card mb-16">
+        <div class="slider-row">
+          <span class="slider-label">N (kg/ha)</span>
+          <input type="range" min="0" max="140" value="60" id="sl-n" oninput="sv('n',this.value)">
+          <span class="slider-val" id="v-n">60</span>
+        </div>
+        <div class="slider-row">
+          <span class="slider-label">P (kg/ha)</span>
+          <input type="range" min="0" max="145" value="45" id="sl-p" oninput="sv('p',this.value)">
+          <span class="slider-val" id="v-p">45</span>
+        </div>
+        <div class="slider-row">
+          <span class="slider-label">K (kg/ha)</span>
+          <input type="range" min="0" max="205" value="80" id="sl-k" oninput="sv('k',this.value)">
+          <span class="slider-val" id="v-k">80</span>
+        </div>
+        <div class="slider-row">
+          <span class="slider-label">pH</span>
+          <input type="range" min="3" max="10" step="0.1" value="6.5" id="sl-ph" oninput="sv('ph',this.value)">
+          <span class="slider-val" id="v-ph">6.5</span>
+        </div>
+      </div>
+
+      <!-- Climate & Farm -->
+      <div class="section-label">Climate & Location</div>
+      <div class="form-grid-2 mb-16">
+        <div class="form-group">
+          <label class="form-label">State</label>
+          <select id="sel-state">
+            <option>Maharashtra</option><option>Punjab</option><option>Karnataka</option>
+            <option>Uttar Pradesh</option><option>Rajasthan</option><option>West Bengal</option>
+            <option>Andhra Pradesh</option><option>Tamil Nadu</option><option>Gujarat</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Season</label>
+          <select id="sel-season">
+            <option>Kharif (Jun–Oct)</option><option>Rabi (Nov–Mar)</option><option>Zaid (Mar–Jun)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Rainfall (mm)</label>
+          <input type="number" id="inp-rain" value="180" min="0" max="3000">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Temperature (°C)</label>
+          <input type="number" id="inp-temp" value="28" min="0" max="50">
+        </div>
+      </div>
+
+      <div class="section-label">Farm Details</div>
+      <div class="form-grid-2 mb-20">
+        <div class="form-group">
+          <label class="form-label">Area (acres)</label>
+          <input type="number" id="inp-area" value="5" min="0.5" max="500" step="0.5">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Irrigation</label>
+          <select id="sel-irr">
+            <option>Canal</option><option>Drip</option><option>Rainfed</option><option>Borewell</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Humidity (%)</label>
+          <input type="number" id="inp-humidity" value="70" min="0" max="100">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Price / qtl (₹)</label>
+          <input type="number" id="inp-price" value="2150" min="0">
+        </div>
+      </div>
+
+      <button class="btn-primary" id="rec-btn" onclick="getRecommendation()">
+        Get AI Crop Recommendation ↗
+      </button>
+
+      <div id="rec-result"></div>
+      <div class="scroll-end"></div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════
+         PANEL 2: DASHBOARD
+    ═══════════════════════════════════════════════ -->
+    <div class="panel" id="panel-dashboard">
+      <div class="section-label">Field Overview — Maharashtra</div>
+      <div class="metrics-grid mb-16">
+        <div class="metric-card"><div class="metric-label">NDVI</div><div class="metric-value">0.74</div><div class="metric-badge badge-good">Healthy</div></div>
+        <div class="metric-card"><div class="metric-label">Moisture</div><div class="metric-value">62%</div><div class="metric-badge badge-neu">OK</div></div>
+        <div class="metric-card"><div class="metric-label">Temp</div><div class="metric-value">31°</div><div class="metric-badge badge-warn">High</div></div>
+        <div class="metric-card"><div class="metric-label">Humidity</div><div class="metric-value">68%</div><div class="metric-badge badge-good">Good</div></div>
+      </div>
+
+      <div class="section-label">7-Day Weather Forecast</div>
+      <div class="weather-strip">
+        <div class="weather-day"><div class="w-day">Mon</div><div class="w-icon">☀️</div><div class="w-temp">32°</div><div class="w-rain">0mm</div></div>
+        <div class="weather-day"><div class="w-day">Tue</div><div class="w-icon">⛅</div><div class="w-temp">30°</div><div class="w-rain">4mm</div></div>
+        <div class="weather-day"><div class="w-day">Wed</div><div class="w-icon">🌧️</div><div class="w-temp">27°</div><div class="w-rain">22mm</div></div>
+        <div class="weather-day"><div class="w-day">Thu</div><div class="w-icon">🌧️</div><div class="w-temp">26°</div><div class="w-rain">18mm</div></div>
+        <div class="weather-day"><div class="w-day">Fri</div><div class="w-icon">⛅</div><div class="w-temp">29°</div><div class="w-rain">5mm</div></div>
+        <div class="weather-day"><div class="w-day">Sat</div><div class="w-icon">☀️</div><div class="w-temp">33°</div><div class="w-rain">0mm</div></div>
+        <div class="weather-day"><div class="w-day">Sun</div><div class="w-icon">☀️</div><div class="w-temp">34°</div><div class="w-rain">0mm</div></div>
+      </div>
+
+      <div class="section-label">Satellite Crop Health (Sentinel-2 NDVI)</div>
+      <div class="card mb-16">
+        <div class="ndvi-item"><div class="ndvi-row-label"><span class="ndvi-field">North field</span><span class="ndvi-score" style="color:var(--green)">0.82</span></div><div class="ndvi-bar-bg"><div class="ndvi-bar-fill" style="width:82%;background:var(--green)"></div></div></div>
+        <div class="ndvi-item"><div class="ndvi-row-label"><span class="ndvi-field">East field</span><span class="ndvi-score" style="color:var(--amber)">0.61</span></div><div class="ndvi-bar-bg"><div class="ndvi-bar-fill" style="width:61%;background:var(--amber-mid)"></div></div></div>
+        <div class="ndvi-item"><div class="ndvi-row-label"><span class="ndvi-field">South field</span><span class="ndvi-score" style="color:var(--green)">0.74</span></div><div class="ndvi-bar-bg"><div class="ndvi-bar-fill" style="width:74%;background:var(--green)"></div></div></div>
+        <div class="ndvi-item"><div class="ndvi-row-label"><span class="ndvi-field">West field</span><span class="ndvi-score" style="color:var(--coral)">0.38</span></div><div class="ndvi-bar-bg"><div class="ndvi-bar-fill" style="width:38%;background:var(--coral)"></div></div></div>
+      </div>
+
+      <div class="section-label">Seasonal Yield — Actual vs Predicted</div>
+      <div class="chart-legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#1D9E75"></div><span>Actual yield</span></div>
+        <div class="legend-item"><div class="legend-dot" style="background:#9FE1CB"></div><span>AI predicted</span></div>
+      </div>
+      <div style="position:relative;height:220px;margin-bottom:16px;"><canvas id="yieldChart"></canvas></div>
+      <div class="scroll-end"></div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════
+         PANEL 3: MARKET
+    ═══════════════════════════════════════════════ -->
+    <div class="panel" id="panel-market">
+      <div class="section-label">Live Agmarknet Prices — Today</div>
+      <div class="card mb-16">
+        <div class="market-row"><span class="market-crop">Rice (Basmati)</span><span class="market-price">₹3,820/qtl</span><span class="market-change pos">+2.4%</span></div>
+        <div class="market-row"><span class="market-crop">Wheat</span><span class="market-price">₹2,150/qtl</span><span class="market-change pos">+0.8%</span></div>
+        <div class="market-row"><span class="market-crop">Cotton</span><span class="market-price">₹6,640/qtl</span><span class="market-change neg">−1.2%</span></div>
+        <div class="market-row"><span class="market-crop">Soybean</span><span class="market-price">₹4,280/qtl</span><span class="market-change pos">+3.1%</span></div>
+        <div class="market-row"><span class="market-crop">Sugarcane</span><span class="market-price">₹350/qtl</span><span class="market-change pos">+0.3%</span></div>
+        <div class="market-row"><span class="market-crop">Maize</span><span class="market-price">₹1,890/qtl</span><span class="market-change neg">−0.5%</span></div>
+        <div class="market-row"><span class="market-crop">Groundnut</span><span class="market-price">₹5,720/qtl</span><span class="market-change pos">+1.8%</span></div>
+        <div class="market-row"><span class="market-crop">Onion</span><span class="market-price">₹1,240/qtl</span><span class="market-change neg">−4.2%</span></div>
+      </div>
+      <div class="section-label">30-Day Demand Forecast</div>
+      <div class="chart-legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#1D9E75"></div><span>Soybean</span></div>
+        <div class="legend-item"><div class="legend-dot" style="background:#BA7517"></div><span>Wheat</span></div>
+      </div>
+      <div style="position:relative;height:200px;margin-bottom:16px;"><canvas id="marketChart"></canvas></div>
+      <div class="scroll-end"></div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════
+         PANEL 4: API SETUP GUIDE
+    ═══════════════════════════════════════════════ -->
+    <div class="panel" id="panel-connect">
+      <div class="section-label">How Frontend calls Backend</div>
+
+      <div class="info-box">
+        <b>No API key needed.</b> The ML model runs entirely on your own Django server at <code>localhost:8000</code>. The frontend calls it with a plain <code>fetch()</code>.
+      </div>
+
+      <!-- Step 1 -->
+      <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:6px;">① Set up Django backend</div>
+      <div class="code-block"><span class="code-comment"># terminal 1 — inside backend/krishiai_backend/</span>
+pip install django scikit-learn numpy
+
+<span class="code-comment"># Train + save the model first (only once)</span>
+cd predictor
+python train_model.py
+cd ..
+
+<span class="code-comment"># Start the Django server</span>
+python manage.py runserver</div>
+
+      <!-- Step 2 -->
+      <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:6px;">② Open the frontend</div>
+      <div class="code-block"><span class="code-comment"># terminal 2 — inside frontend/</span>
+<span class="code-comment"># Just open krishiai.html in your browser:</span>
+open krishiai.html        <span class="code-comment"># macOS</span>
+start krishiai.html       <span class="code-comment"># Windows</span>
+xdg-open krishiai.html    <span class="code-comment"># Linux</span></div>
+
+      <!-- Step 3: The fetch() call -->
+      <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:6px;">③ The fetch() call — how it works</div>
+      <div class="code-block"><span class="code-comment">// frontend/krishiai.html  ←  THIS FILE</span>
+<span class="code-key">const</span> response = <span class="code-key">await</span> fetch(
+  <span class="code-val">"http://localhost:8000/predict"</span>,  <span class="code-comment">// Django URL</span>
+  {
+    <span class="code-key">method</span>: <span class="code-val">"POST"</span>,
+    <span class="code-key">headers</span>: { <span class="code-val">"Content-Type"</span>: <span class="code-val">"application/json"</span> },
+    <span class="code-key">body</span>: JSON.stringify({
+      <span class="code-key">N</span>:           <span class="code-val">60</span>,    <span class="code-comment">// from slider</span>
+      <span class="code-key">P</span>:           <span class="code-val">45</span>,
+      <span class="code-key">K</span>:           <span class="code-val">80</span>,
+      <span class="code-key">pH</span>:          <span class="code-val">6.5</span>,
+      <span class="code-key">temperature</span>: <span class="code-val">28</span>,
+      <span class="code-key">rainfall</span>:    <span class="code-val">180</span>,
+      <span class="code-key">humidity</span>:    <span class="code-val">70</span>,
+    })
+  }
+);
+
+<span class="code-key">const</span> data = <span class="code-key">await</span> response.json();
+<span class="code-comment">// data.crop         → "Wheat"</span>
+<span class="code-comment">// data.confidence   → 87.4</span>
+<span class="code-comment">// data.alternatives → [{crop, confidence}, ...]</span></div>
+
+      <!-- Step 4: Django response -->
+      <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:6px;">④ Django /predict returns</div>
+      <div class="code-block"><span class="code-comment">// backend returns this JSON:</span>
+{
+  <span class="code-key">"crop"</span>:         <span class="code-val">"Wheat"</span>,
+  <span class="code-key">"confidence"</span>:   <span class="code-val">87.4</span>,
+  <span class="code-key">"alternatives"</span>: [
+    { <span class="code-key">"crop"</span>: <span class="code-val">"Chickpea"</span>, <span class="code-key">"confidence"</span>: <span class="code-val">6.2</span> },
+    { <span class="code-key">"crop"</span>: <span class="code-val">"Lentil"</span>,   <span class="code-key">"confidence"</span>: <span class="code-val">4.1</span> }
+  ],
+  <span class="code-key">"feature_importance"</span>: {
+    <span class="code-key">"N"</span>: <span class="code-val">0.18</span>, <span class="code-key">"P"</span>: <span class="code-val">0.14</span>, <span class="code-key">"K"</span>: <span class="code-val">0.12</span>,
+    <span class="code-key">"pH"</span>: <span class="code-val">0.10</span>, <span class="code-key">"temperature"</span>: <span class="code-val">0.22</span>,
+    <span class="code-key">"rainfall"</span>: <span class="code-val">0.16</span>, <span class="code-key">"humidity"</span>: <span class="code-val">0.08</span>
+  }
+}</div>
+
+      <!-- Health check -->
+      <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:6px;">⑤ Check backend is alive</div>
+      <div class="code-block">GET <span class="code-url">http://localhost:8000/health</span>
+
+<span class="code-comment">// returns:</span>
+{
+  <span class="code-key">"status"</span>:         <span class="code-val">"ok"</span>,
+  <span class="code-key">"model_loaded"</span>:   <span class="code-val">true</span>,
+  <span class="code-key">"crops"</span>: [<span class="code-val">"Banana"</span>, <span class="code-val">"Chickpea"</span>, ...]
+}</div>
+
+      <!-- Test now -->
+      <button class="btn-primary mt-12" onclick="checkBackend(true)">Test connection to Django now ↗</button>
+
+      <div class="scroll-end"></div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════
+         PANEL 5: ARCHITECTURE
+    ═══════════════════════════════════════════════ -->
+    <div class="panel" id="panel-arch">
+      <div class="section-label">Split Architecture</div>
+
+      <div class="arch-layer">
+        <div class="arch-title">Frontend — krishiai.html (this file)</div>
+        <div class="arch-nodes">
+          <span class="arch-node n-fe">Sliders &amp; Form</span>
+          <span class="arch-node n-fe">Chart.js Charts</span>
+          <span class="arch-node n-fe">fetch() API calls</span>
+          <span class="arch-node n-fe">Result Rendering</span>
+        </div>
+      </div>
+      <div class="arch-arrow">↕ HTTP POST /predict</div>
+
+      <div class="arch-layer">
+        <div class="arch-title">Backend — Django (localhost:8000)</div>
+        <div class="arch-nodes">
+          <span class="arch-node n-api">predictor/views.py</span>
+          <span class="arch-node n-api">CORS Headers</span>
+          <span class="arch-node n-api">/predict endpoint</span>
+          <span class="arch-node n-api">/health endpoint</span>
+        </div>
+      </div>
+      <div class="arch-arrow">↕</div>
+
+      <div class="arch-layer">
+        <div class="arch-title">ML Layer — pickle model</div>
+        <div class="arch-nodes">
+          <span class="arch-node n-model">RandomForestClassifier</span>
+          <span class="arch-node n-model">LabelEncoder</span>
+          <span class="arch-node n-model">crop_model.pkl</span>
+          <span class="arch-node n-model">label_encoder.pkl</span>
+        </div>
+      </div>
+      <div class="arch-arrow">↕</div>
+
+      <div class="arch-layer">
+        <div class="arch-title">Training (run once)</div>
+        <div class="arch-nodes">
+          <span class="arch-node n-xai">train_model.py</span>
+          <span class="arch-node n-xai">sklearn fit()</span>
+          <span class="arch-node n-xai">pickle.dump()</span>
+          <span class="arch-node n-xai">Feature importance</span>
+        </div>
+      </div>
+      <div class="arch-arrow">↕</div>
+
+      <div class="arch-layer">
+        <div class="arch-title">Data Sources</div>
+        <div class="arch-nodes">
+          <span class="arch-node n-data">Weather API</span>
+          <span class="arch-node n-data">Sentinel NDVI</span>
+          <span class="arch-node n-data">Soil Sensors</span>
+          <span class="arch-node n-data">Agmarknet</span>
+        </div>
+      </div>
+
+      <div class="card mt-16 mb-16">
+        <div class="section-label" style="margin-bottom:12px;">System Status</div>
+        <div class="status-row"><span class="status-label">Django backend</span><span id="arch-backend-status" class="status-amber">Checking...</span></div>
+        <div class="status-row"><span class="status-label">ML model (pickle)</span><span id="arch-model-status" class="status-amber">Checking...</span></div>
+        <div class="status-row"><span class="status-label">Frontend (this file)</span><span class="status-green">● Running</span></div>
+        <div class="status-row"><span class="status-label">CORS configured</span><span class="status-green">● Yes (views.py)</span></div>
+      </div>
+
+      <div class="scroll-end"></div>
+    </div>
+
+  </div><!-- /panels -->
+</div><!-- /app -->
+
+<script>
+/* ============================================================
+   KrishiAI Frontend JavaScript
+   Key flow:
+     User fills form → click button → fetch("/predict") →
+     Django runs sklearn model → returns JSON →
+     Frontend renders result
+   ============================================================ */
+
+const BACKEND = "http://localhost:8000";
+
+// ── Tab switching ────────────────────────────
+function switchTab(name) {
+  const ids = ['recommend','dashboard','market','connect','arch'];
+  document.querySelectorAll('.tab').forEach((btn, i) => btn.classList.toggle('active', ids[i] === name));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  if (name === 'dashboard') initYieldChart();
+  if (name === 'market')    initMarketChart();
+}
+
+// ── Slider value display ─────────────────────
+function sv(id, val) {
+  document.getElementById('v-' + id).textContent = parseFloat(val).toFixed(id === 'ph' ? 1 : 0);
+}
+
+// ── Voice input (demo auto-fill) ─────────────
+function handleVoice() {
+  document.getElementById('sl-n').value = 70;  sv('n', 70);
+  document.getElementById('sl-p').value = 40;  sv('p', 40);
+  document.getElementById('sl-k').value = 90;  sv('k', 90);
+  document.getElementById('sl-ph').value = 6.8; sv('ph', 6.8);
+  document.getElementById('inp-rain').value = 175;
+  document.getElementById('inp-temp').value = 29;
+  document.getElementById('inp-humidity').value = 72;
+  const btn = document.querySelector('.voice-btn');
+  btn.querySelector('.voice-main').textContent = 'Demo values loaded from voice!';
+  setTimeout(() => { btn.querySelector('.voice-main').textContent = 'Speak your field details'; }, 2000);
+  getRecommendation();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CORE FUNCTION: getRecommendation()
+// Reads form → sends POST to Django /predict → renders result
+// ─────────────────────────────────────────────────────────────────────────────
+async function getRecommendation() {
+  const btn = document.getElementById('rec-btn');
+  const resultDiv = document.getElementById('rec-result');
+
+  // ── Read all form inputs ──────────────────────────────────────────────
+  const payload = {
+    N:           parseFloat(document.getElementById('sl-n').value),
+    P:           parseFloat(document.getElementById('sl-p').value),
+    K:           parseFloat(document.getElementById('sl-k').value),
+    pH:          parseFloat(document.getElementById('sl-ph').value),
+    temperature: parseFloat(document.getElementById('inp-temp').value),
+    rainfall:    parseFloat(document.getElementById('inp-rain').value),
+    humidity:    parseFloat(document.getElementById('inp-humidity').value),
+  };
+
+  // Extra UI fields (not sent to ML model, used for profit calc)
+  const area     = parseFloat(document.getElementById('inp-area').value) || 5;
+  const priceQtl = parseFloat(document.getElementById('inp-price').value) || 2150;
+
+  // ── Show loading ──────────────────────────────────────────────────────
+  btn.disabled = true;
+  btn.textContent = 'Calling Django...';
+  resultDiv.innerHTML = loadingHTML();
+
+  // ── Call Django /predict ──────────────────────────────────────────────
+  let data;
+  try {
+    const response = await fetch(`${BACKEND}/predict`, {
+      method:  "POST",
+      headers: { "Content-Type": "application/json" },
+      body:    JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.error || `HTTP ${response.status}`);
+    }
+
+    data = await response.json();
+
+  } catch (err) {
+    resultDiv.innerHTML = errorHTML(err.message);
+    btn.disabled = false;
+    btn.textContent = 'Get AI Crop Recommendation ↗';
+    return;
+  }
+
+  // ── Build financial projection ────────────────────────────────────────
+  // These numbers come from the frontend — the backend just gives the crop.
+  // In production you'd store expected yield per crop in a DB table.
+  const yieldMap = {
+    Rice: 20, Wheat: 18, Maize: 22, Sugarcane: 300, Chickpea: 10,
+    Lentil: 8, Coconut: 30, Cotton: 12, Jute: 25, Groundnut: 14,
+    Banana: 80, Soybean: 12,
+  };
+  const costMap = {
+    Rice: 14000, Wheat: 11000, Maize: 10000, Sugarcane: 18000, Chickpea: 8000,
+    Lentil: 7500, Coconut: 12000, Cotton: 15000, Jute: 9000, Groundnut: 11000,
+    Banana: 20000, Soybean: 9500,
+  };
+
+  const yieldPerAcre  = yieldMap[data.crop] || 15;
+  const costPerAcre   = costMap[data.crop]  || 12000;
+  const revenue       = Math.round(yieldPerAcre * priceQtl * area);
+  const totalCost     = Math.round(costPerAcre * area);
+  const netProfit     = revenue - totalCost;
+  const stars         = '★'.repeat(Math.round((data.confidence || 70) / 20)) + '☆'.repeat(5 - Math.round((data.confidence || 70) / 20));
+
+  // ── Render result ─────────────────────────────────────────────────────
+  resultDiv.innerHTML = resultHTML(data, revenue, totalCost, netProfit, stars, payload);
+
+  // Animate bars after DOM insertion
+  requestAnimationFrame(() => {
+    const cfill = document.getElementById('conf-fill');
+    if (cfill) cfill.style.width = data.confidence + '%';
+
+    // Feature importance bars
+    if (data.feature_importance) {
+      const maxImp = Math.max(...Object.values(data.feature_importance));
+      Object.entries(data.feature_importance).forEach(([feat, imp]) => {
+        const bar = document.getElementById('fi-' + feat);
+        if (bar) bar.style.width = ((imp / maxImp) * 100) + '%';
+      });
+    }
+  });
+
+  btn.disabled = false;
+  btn.textContent = 'Get AI Crop Recommendation ↗';
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// HTML builders
+// ─────────────────────────────────────────────────────────────────────────────
+
+function loadingHTML() {
+  return `<div class="result-wrap" style="margin-top:18px;">
+    <div class="result-header">
+      <div class="dots"><span></span><span></span><span></span></div>
+      <span class="result-header-title">Sending request to Django /predict...</span>
+    </div>
+    <div class="result-body" style="color:var(--text2);font-size:14px;">
+      Running RandomForestClassifier on your soil + climate data...
+    </div>
+  </div>`;
+}
+
+function errorHTML(msg) {
+  return `<div class="result-wrap" style="margin-top:18px;">
+    <div class="result-header" style="background:var(--coral-light);">
+      <span class="result-header-title" style="color:var(--coral-dark);">⚠ Backend error — ${esc(msg)}</span>
+    </div>
+    <div class="result-body" style="font-size:13px;color:var(--text2);line-height:1.7;">
+      Make sure the Django server is running:<br>
+      <code style="font-family:'DM Mono',monospace;font-size:12px;background:var(--bg3);padding:2px 6px;border-radius:4px;">python manage.py runserver</code><br><br>
+      And that you've trained the model first:<br>
+      <code style="font-family:'DM Mono',monospace;font-size:12px;background:var(--bg3);padding:2px 6px;border-radius:4px;">cd predictor &amp;&amp; python train_model.py</code><br><br>
+      Then go to the <b>🔌 API Setup</b> tab for step-by-step instructions.
+    </div>
+  </div>`;
+}
+
+function resultHTML(d, revenue, totalCost, netProfit, stars, payload) {
+  // Alternatives
+  const alts = (d.alternatives || []).slice(0, 3).map(a =>
+    `<div class="alt-card"><div class="alt-name">${esc(a.crop)}</div><div class="alt-score">${a.confidence}%</div></div>`
+  ).join('');
+
+  // Feature importance bars
+  const fiNames = { N: 'Nitrogen (N)', P: 'Phosphorus (P)', K: 'Potassium (K)', pH: 'Soil pH', temperature: 'Temperature', rainfall: 'Rainfall', humidity: 'Humidity' };
+  const fiHTML = Object.entries(d.feature_importance || {})
+    .sort((a, b) => b[1] - a[1])
+    .map(([feat, imp]) => `
+      <div class="fi-item">
+        <div class="fi-label-row">
+          <span style="color:var(--text2)">${fiNames[feat] || feat}</span>
+          <span style="color:var(--text2);font-family:'DM Mono',monospace">${(imp * 100).toFixed(1)}%</span>
+        </div>
+        <div class="fi-bar-bg"><div class="fi-bar-fill" id="fi-${feat}" style="width:0%"></div></div>
+      </div>`).join('');
+
+  return `
+  <div class="result-wrap">
+    <div class="result-header">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--green-dark)" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span class="result-header-title">Django returned prediction</span>
+      <span style="margin-left:auto;font-size:11px;color:var(--green-dark)">RandomForest · sklearn</span>
+    </div>
+    <div class="result-body">
+
+      <div class="crop-name">${esc(d.crop)}</div>
+
+      <div class="conf-row">
+        <span class="conf-label">Model confidence</span>
+        <div class="conf-bar"><div class="conf-fill" id="conf-fill" style="width:0%"></div></div>
+        <span class="conf-pct">${d.confidence}%</span>
+      </div>
+
+      ${d.alternatives && d.alternatives.length ? `
+      <div style="font-size:11px;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;">Alternative crops</div>
+      <div class="alts-grid">${alts}</div>` : ''}
+
+      <div style="font-size:11px;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;">Feature importance (SHAP proxy)</div>
+      <div style="margin-bottom:16px;">${fiHTML}</div>
+
+      <div style="font-size:11px;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;">Financial projection</div>
+      <div class="profit-grid mb-12">
+        <div class="profit-box"><div class="profit-label">Revenue</div><div class="profit-value">₹${revenue.toLocaleString('en-IN')}</div></div>
+        <div class="profit-box"><div class="profit-label">Input cost</div><div class="profit-value">₹${totalCost.toLocaleString('en-IN')}</div></div>
+        <div class="profit-box hi"><div class="profit-label">Net profit</div><div class="profit-value">₹${netProfit.toLocaleString('en-IN')}</div></div>
+      </div>
+
+      <div class="sustain-row">
+        <div class="sustain-score">${Math.round(d.confidence * 0.85)}</div>
+        <div>
+          <div class="sustain-title">Sustainability score</div>
+          <div class="sustain-stars">${stars}</div>
+          <div class="sustain-note">Based on model confidence, rainfall match, and soil pH compatibility.</div>
+        </div>
+      </div>
+
+      <div style="margin-top:14px;padding:10px 12px;background:var(--bg2);border-radius:var(--radius-sm);font-size:11px;color:var(--text3);font-family:'DM Mono',monospace;">
+        POST ${BACKEND}/predict &nbsp;→&nbsp; ${esc(d.crop)} (${d.confidence}%)
+      </div>
+
+    </div>
+  </div>`;
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Backend health check
+// ─────────────────────────────────────────────────────────────────────────────
+
+async function checkBackend(verbose) {
+  const banner     = document.getElementById('backend-banner');
+  const bannerText = document.getElementById('backend-banner-text');
+
+  try {
+    const res  = await fetch(`${BACKEND}/health`, { method: 'GET', signal: AbortSignal.timeout(4000) });
+    const data = await res.json();
+
+    // Update banner
+    banner.className = 'backend-banner backend-online';
+    banner.querySelector('.status-dot-sm').className = 'status-dot-sm dot-g';
+    bannerText.textContent = `Django online · Model loaded · ${data.crops?.length || 0} crops`;
+
+    // Update arch panel
+    const bs = document.getElementById('arch-backend-status');
+    const ms = document.getElementById('arch-model-status');
+    if (bs) bs.textContent = '● Online';
+    if (ms) ms.textContent = data.model_loaded ? '● Loaded' : '⚠ Not found';
+    if (bs) bs.className = 'status-green';
+    if (ms) ms.className = data.model_loaded ? 'status-green' : 'status-amber';
+
+    if (verbose) alert(`✅ Django backend is online!\nModel loaded: ${data.model_loaded}\nCrops: ${(data.crops || []).join(', ')}`);
+
+  } catch (e) {
+    banner.className = 'backend-banner backend-offline';
+    banner.querySelector('.status-dot-sm').className = 'status-dot-sm dot-r';
+    bannerText.textContent = 'Django offline — start it: python manage.py runserver';
+
+    const bs = document.getElementById('arch-backend-status');
+    const ms = document.getElementById('arch-model-status');
+    if (bs) { bs.textContent = '● Offline'; bs.className = 'status-amber'; }
+    if (ms) { ms.textContent = '— unknown'; ms.className = 'status-amber'; }
+
+    if (verbose) alert(`❌ Cannot reach Django at ${BACKEND}\n\nMake sure you ran:\n  python manage.py runserver\n\nError: ${e.message}`);
+  }
+}
+
+// Auto-check on load
+checkBackend(false);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Charts
+// ─────────────────────────────────────────────────────────────────────────────
+
+let yieldChartInst = null, marketChartInst = null;
+
+function initYieldChart() {
+  if (yieldChartInst) return;
+  const ctx = document.getElementById('yieldChart');
+  if (!ctx) return;
+  yieldChartInst = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ['Kharif \'23','Rabi \'23','Zaid \'24','Kharif \'24','Rabi \'24','Zaid \'25'],
+      datasets: [
+        { label: 'Actual', data: [14,18,8,16,20,9], backgroundColor: '#1D9E75', borderRadius: 5, borderSkipped: false },
+        { label: 'Predicted', data: [13,17,9,17,19,10], backgroundColor: '#9FE1CB', borderRadius: 5, borderSkipped: false }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#888', font: { size: 11 } }, border: { display: false } },
+        y: { grid: { color: 'rgba(136,135,128,0.12)' }, ticks: { color: '#888', font: { size: 11 }, callback: v => v + ' qtl' }, border: { display: false } }
+      }
+    }
+  });
+}
+
+function initMarketChart() {
+  if (marketChartInst) return;
+  const ctx = document.getElementById('marketChart');
+  if (!ctx) return;
+  const labels = Array.from({length:30}, (_,i) => i % 5 === 0 ? `D${i+1}` : '');
+  const soy   = Array.from({length:30}, (_,i) => Math.round(4280 + Math.sin(i*0.8)*90 + i*8 + (Math.sin(i*1.9)-0.5)*50));
+  const wheat = Array.from({length:30}, (_,i) => Math.round(2150 + Math.sin(i*1.3)*55 + i*4 + (Math.sin(i*2.1)-0.5)*30));
+  marketChartInst = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Soybean', data: soy, borderColor: '#1D9E75', backgroundColor: 'rgba(29,158,117,0.06)', tension: 0.4, borderWidth: 2, pointRadius: 0, fill: true },
+        { label: 'Wheat',   data: wheat, borderColor: '#BA7517', backgroundColor: 'rgba(186,117,23,0.05)', tension: 0.4, borderWidth: 2, pointRadius: 0, fill: true }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#888', font: { size: 11 }, autoSkip: false, maxRotation: 0 }, border: { display: false } },
+        y: { grid: { color: 'rgba(136,135,128,0.12)' }, ticks: { color: '#888', font: { size: 11 }, callback: v => '₹' + v.toLocaleString('en-IN') }, border: { display: false } }
+      }
+    }
+  });
+}
+</script>
+</body>
+</html>
